@@ -657,18 +657,18 @@ void Renderer::RenderMenu(GameWindow& window, ApplicationState state) const {
 
     sf::Text title;
     title.setFont(font_);
-    title.setCharacterSize(40);
+    title.setCharacterSize(50);
     title.setFillColor(sf::Color::White);
     title.setString("My sweet game");
     title.setPosition(40.0f, 40.0f);
-    title.setOutlineThickness(1.0f);
+    title.setOutlineThickness(2.0f);
     title.setOutlineColor(sf::Color::Black);
 
     window.Draw(title);
 
     sf::Text menu;
     menu.setFont(font_);
-    menu.setCharacterSize(32);
+    menu.setCharacterSize(38);
     menu.setOutlineThickness(1.0f);
     menu.setOutlineColor(sf::Color::Black);
     menu.setFillColor(sf::Color::White);
