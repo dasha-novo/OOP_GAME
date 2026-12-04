@@ -19,16 +19,17 @@ game : $(OBJECTS)
 main.o : src/main.cpp include/application.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-game.o : src/game.cpp include/game.h include/game_window.h \
-         include/game_field.h include/renderer.h \
-         include/player_robot.h include/enemy_robot.h \
-         include/healer_robot.h include/game_state.h \
-         include/ability_type.h include/robot.h \
-         include/status.h include/status_type.h \
-         include/sfml_input.h include/input.h include/command.h \
-         include/fixed_level_generator.h include/level_data.h \
+game.o : src/game.cpp include/game.h include/logger.h \
+         include/log_level.h include/game_window.h \
+         include/game_field.h include/player_robot.h \
+         include/enemy_robot.h include/healer_robot.h \
+         include/game_state.h include/ability_type.h \
+         include/robot.h include/status.h include/status_type.h \
+         include/command.h include/level_provider.h \
+         include/level_cycle.h include/level_data.h \
          include/level_initializer.h include/game_view.h \
-         include/command.h include/game_window.h include/visual_event.h
+         include/visual_event.h include/game_mode.h \
+         include/save_data.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 game_window.o : src/game_window.cpp include/game_window.h
@@ -144,15 +145,21 @@ random_level_generator.o : src/random_level_generator.cpp include/random_level_g
                            include/cell_status.h include/status_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-application.o : src/application.cpp include/application.h include/game.h \
-                include/game_window.h include/sfml_input.h include/renderer.h \
-                include/level_provider_factory.h include/application_state.h \
-                include/game_loop.h
+application.o : src/application.cpp include/application.h \
+                include/game.h include/game_window.h \
+                include/sfml_input.h include/renderer.h \
+                include/level_provider_factory.h \
+                include/application_state.h include/game_mode.h \
+                include/game_loop.h include/level_provider.h \
+                include/save_manager.h include/save_data.h \
+                include/log_config.h include/logger.h \
+                include/log_level.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 level_provider_factory.o : src/level_provider_factory.cpp include/level_provider_factory.h \
                            include/game_mode.h include/level_provider.h \
-                           include/level_cycle.h include/fixed_level_generator.h \
+                           include/level_cycle.h include/game_loop.h \
+                           include/logger.h include/fixed_level_generator.h \
                            include/random_level_generator.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 

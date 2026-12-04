@@ -28,7 +28,7 @@ class ILogger;
 
 class Game {
   public:
-    explicit Game(std::unique_ptr<LevelProvider> level_provider, GameMode game_mode, ILogger& logger);
+    explicit Game(LevelProvider& level_provider, GameMode game_mode, ILogger& logger);
     GameView GetView() const;
     void ProcessCommand(const Command& command);
     void Update(bool movement_animation_active);
@@ -50,7 +50,7 @@ class Game {
 
   private:
     GameField field_;
-    std::unique_ptr<LevelProvider> level_provider_;
+    LevelProvider& level_provider_;
     ILogger& logger_;
     LevelInitializer level_initializer_;
     PlayerRobot player_robot_;
@@ -61,6 +61,7 @@ class Game {
     bool waiting_for_target_;
     AbilityType pending_ability_;
     std::string ability_message_;
+    std::string game_message_;
     int defeated_enemies_count_;
     bool player_move_pending_;
     GameState game_state_;

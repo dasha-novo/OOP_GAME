@@ -66,7 +66,8 @@ void Renderer::Render(const GameView& view, GameWindow& window) {
     const Robot& player_for_panel = view.player;
     const GameState game_state = view.game_state;
     const std::string& ability_message = view.ability_message;
-    
+    const std::string& game_message = view.game_message;
+
     int width_field = field.GetWidth();
     int height_field = field.GetHeight();
 
@@ -355,19 +356,23 @@ void Renderer::Render(const GameView& view, GameWindow& window) {
         display_mode_hint.setPosition(panel_width - hint_bounds.width - hint_gap, panel_y + 58.0f);
         window.Draw(display_mode_hint);
 
-        if (!ability_message.empty()) {
-            sf::Text error_text;
+        if (!game_message.empty() || !ability_message.empty()) {
+            sf::Text message_text;
+            message_text.setFont(font_);
+            message_text.setCharacterSize(12);
+            message_text.setOutlineThickness(1.0f);
+            message_text.setOutlineColor(sf::Color::Black);
 
-            error_text.setFont(font_);
-            error_text.setCharacterSize(12);
-            error_text.setFillColor(sf::Color::Red);
-            error_text.setOutlineThickness(1.0f);
-            error_text.setOutlineColor(sf::Color::Black);
+            if (!game_message.empty()) {
+                message_text.setFillColor(sf::Color::Yellow);
+                message_text.setString(game_message);
+            } else {
+                message_text.setFillColor(sf::Color::Red);
+                message_text.setString(ability_message);
+            }
 
-            error_text.setString(ability_message);
-            error_text.setPosition(8.0f, panel_y + 40.0f);
-
-            window.Draw(error_text);
+            message_text.setPosition(8.0f, panel_y + 40.0f);
+            window.Draw(message_text);
         }
 
         int experience_to_rank = player_for_panel.GetExperienceToRankUp();

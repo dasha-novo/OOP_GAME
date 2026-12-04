@@ -13,6 +13,7 @@ struct GameView {
     const Robot& player;
     GameState game_state;
     const std::string& ability_message;
+    const std::string& game_message;
 };
 
 #endif

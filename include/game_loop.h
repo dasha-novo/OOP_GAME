@@ -32,7 +32,7 @@ template <typename LevelGenerator, std::size_t LevelCount>
 class GameLoop final : public IGameLoop {
   public:
     GameLoop(LevelGenerator generator, GameMode mode, ILogger& logger)
-        : game_(std::make_unique<Game>(std::make_unique<LevelCycle<LevelGenerator, LevelCount>>(std::move(generator)), mode, logger)) {}
+            : level_provider_(std::make_unique<LevelCycle<LevelGenerator, LevelCount>>(std::move(generator))), game_(std::make_unique<Game>(*level_provider_, mode, logger)) {}
 
     GameView GetView() const override {
         return game_->GetView();
@@ -71,6 +71,7 @@ class GameLoop final : public IGameLoop {
     }
 
   private:
+    std::unique_ptr<LevelProvider> level_provider_;
     std::unique_ptr<Game> game_;
 };
 

@@ -16,10 +16,8 @@ enum class CommandType {
     kCancel,
 
     kOpenMenu,
-    kNewGame,
     kLoadGame,
-    kSaveGame,
-    kExitToMenu
+    kSaveGame
 };
 
 struct Command {

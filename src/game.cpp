@@ -4,9 +4,9 @@
 #include "game.h"
 #include "logger.h"
 
-Game::Game(std::unique_ptr<LevelProvider> level_provider, GameMode game_mode, ILogger& logger)
+Game::Game(LevelProvider& level_provider, GameMode game_mode, ILogger& logger)
     : field_(kInitialFieldWidth, kInitialFieldHeight),
-      level_provider_(std::move(level_provider)),
+      level_provider_(level_provider),
       logger_(logger),
       level_initializer_(),
       player_robot_(100, 25, 100, 100),
@@ -17,6 +17,7 @@ Game::Game(std::unique_ptr<LevelProvider> level_provider, GameMode game_mode, IL
       waiting_for_target_(false),
       pending_ability_(AbilityType::kNone),
       ability_message_(),
+      game_message_(),
       defeated_enemies_count_(0),
       player_move_pending_(false),
       game_state_(GameState::kChoosingAbility), 
@@ -159,7 +160,7 @@ void Game::CheckGameState() {
         return;
     }
 
-    if (level_provider_ != nullptr && level_provider_->HasNextLevel()) {
+    if (level_provider_.HasNextLevel()) {
         if (!StartNextLevel()) {
             game_state_ = GameState::kGameOver;
         }
@@ -325,6 +326,8 @@ void Game::HandleCommand(const Command& command) {
         return;
     }
 
+    game_message_.clear();
+
     if (player_move_pending_) {
         return;
     }
@@ -464,14 +467,10 @@ void Game::HandleCommand(const Command& command) {
 }
 
 bool Game::InitializeNextLevel() {
-    if (level_provider_ == nullptr) {
-        return false;
-    }
-
-    const std::size_t level_number = level_provider_->GetNextLevelNumber();
+    const std::size_t level_number = level_provider_.GetNextLevelNumber();
 
     LevelData level;
-    if (level_provider_ == nullptr || !level_provider_->LoadNextLevel(level)) {
+    if (!level_provider_.LoadNextLevel(level)) {
         return false;
     }
 
@@ -486,11 +485,12 @@ void Game::PreparePlayerForNextLevel() {
     waiting_for_target_ = false;
     pending_ability_ = AbilityType::kNone;
     ability_message_.clear();
+    game_message_.clear();
     player_move_pending_ = false;
 }
 
 bool Game::StartNextLevel() {
-    if (level_provider_ == nullptr || !level_provider_->HasNextLevel()) {
+    if (!level_provider_.HasNextLevel()) {
         return false;
     }
     PreparePlayerForNextLevel();
@@ -500,12 +500,13 @@ bool Game::StartNextLevel() {
     }
 
     game_state_ = GameState::kPlaying;
+    game_message_ = "Level " + std::to_string(current_level_number_) + " started";
     logger_.Log(LogLevel::kGameInfo, "Next level started");
     return true;
 }
 
 GameView Game::GetView() const {
-    return GameView{field_, player_robot_, game_state_, ability_message_};
+    return GameView{field_, player_robot_, game_state_, ability_message_, game_message_};
 }
 
 void Game::ProcessCommand(const Command& command) {
@@ -564,10 +565,8 @@ SaveData Game::CreateSaveData() const {
     data.game_state = game_state_;
     data.defeated_enemies_count = defeated_enemies_count_;
 
-    if (level_provider_ != nullptr) {
-        data.next_level_number = level_provider_->GetNextLevelNumber();
-    }
-
+    data.next_level_number = level_provider_.GetNextLevelNumber();
+    
     LevelData field_data;
 
     if (!field_.ExportLevel(field_data)) {
@@ -674,7 +673,7 @@ void Game::RestoreRobotState(const SavedRobot& saved_robot, Robot& robot) const 
 }
 
 bool Game::RestoreSaveData(const SaveData& data) {
-    if (level_provider_ == nullptr || data.next_level_number < kFirstLevelNumber) {
+    if (data.next_level_number < kFirstLevelNumber) {
         return false;
     }
 
@@ -733,7 +732,7 @@ bool Game::RestoreSaveData(const SaveData& data) {
         return false;
     }
 
-    if (!level_provider_->SetNextLevelNumber(data.next_level_number)) {
+    if (!level_provider_.SetNextLevelNumber(data.next_level_number)) {
         return false;
     }
 
@@ -765,7 +764,7 @@ bool Game::RestoreSaveData(const SaveData& data) {
             healer_robots_.emplace_back(saved_robot.max_health, saved_robot.attack, 
                                         saved_robot.max_energy, saved_robot.experience_to_rank_up);
 
-            RestoreRobotState( saved_robot, healer_robots_.back());
+            RestoreRobotState(saved_robot, healer_robots_.back());
 
             if (saved_robot.placed && !field_.PlaceRobot(healer_robots_.back(), saved_robot.x, saved_robot.y)) {
                 return false;
@@ -793,6 +792,7 @@ bool Game::RestoreSaveData(const SaveData& data) {
     waiting_for_target_ = false;
     pending_ability_ = AbilityType::kNone;
     ability_message_.clear();
+    game_message_.clear();
     player_move_pending_ = false;
     visual_events_.clear();
     quit_requested_ = false;
