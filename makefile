@@ -16,157 +16,157 @@ OBJECTS = main.o game.o game_window.o cell.o game_field.o \
 game : $(OBJECTS)
 	$(CXX) $(OBJECTS) $(LDLIBS) -o $@
 
-main.o : src/main.cpp include/application.h
+main.o : src/app/main.cpp include/app/application.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-game.o : src/game.cpp include/game.h include/logger.h \
-         include/log_level.h include/game_window.h \
-         include/game_field.h include/player_robot.h \
-         include/enemy_robot.h include/healer_robot.h \
-         include/game_state.h include/ability_type.h \
-         include/robot.h include/status.h include/status_type.h \
-         include/command.h include/level_provider.h \
-         include/level_cycle.h include/level_data.h \
-         include/level_initializer.h include/game_view.h \
-         include/visual_event.h include/game_mode.h \
-         include/save_data.h
+game.o : src/game/game.cpp include/game/game.h include/logging/logger.h \
+         include/logging/log_level.h include/graphics/game_window.h \
+         include/game/game_field.h include/robots/player_robot.h \
+         include/robots/enemy_robot.h include/robots/healer_robot.h \
+         include/game/game_state.h include/abilities/ability_type.h \
+         include/robots/robot.h include/statuses/status.h include/statuses/status_type.h \
+         include/game/command.h include/levels/level_provider.h \
+         include/levels/level_cycle.h include/levels/level_data.h \
+         include/levels/level_initializer.h include/game/game_view.h \
+         include/game/visual_event.h include/game/game_mode.h \
+         include/save/save_data.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-game_window.o : src/game_window.cpp include/game_window.h
+game_window.o : src/graphics/game_window.cpp include/graphics/game_window.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-cell.o : src/cell.cpp include/cell.h include/status_type.h \
-         include/cell_status.h include/level_data.h
+cell.o : src/game/cell.cpp include/game/cell.h include/statuses/status_type.h \
+         include/statuses/cell_status.h include/levels/level_data.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-game_field.o : src/game_field.cpp include/game_field.h \
-               include/cell.h include/robot.h include/ability.h \
-               include/status_type.h include/level_data.h \
-               include/cell_status.h
+game_field.o : src/game/game_field.cpp include/game/game_field.h \
+               include/game/cell.h include/robots/robot.h include/abilities/ability.h \
+               include/statuses/status_type.h include/levels/level_data.h \
+               include/statuses/cell_status.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-robot.o : src/robot.cpp include/robot.h include/ability.h \
-          include/ability_type.h include/status.h \
-          include/status_type.h include/area_attack_ability.h \
-          include/heal_ability.h include/longrange_attack_ability.h \
-          include/teleport_ability.h include/slowdown_status.h \
-          include/overload_status.h include/burn_status.h \
-          include/shield_status.h include/robot_type.h
+robot.o : src/robots/robot.cpp include/robots/robot.h include/abilities/ability.h \
+          include/abilities/ability_type.h include/statuses/status.h \
+          include/statuses/status_type.h include/abilities/area_attack_ability.h \
+          include/abilities/heal_ability.h include/abilities/longrange_attack_ability.h \
+          include/abilities/teleport_ability.h include/statuses/slowdown_status.h \
+          include/statuses/overload_status.h include/statuses/burn_status.h \
+          include/statuses/shield_status.h include/robots/robot_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-player_robot.o : src/player_robot.cpp include/player_robot.h \
-                 include/robot.h
+player_robot.o : src/robots/player_robot.cpp include/robots/player_robot.h \
+                 include/robots/robot.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-enemy_robot.o : src/enemy_robot.cpp include/enemy_robot.h \
-                include/robot.h
+enemy_robot.o : src/robots/enemy_robot.cpp include/robots/enemy_robot.h \
+                include/robots/robot.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-healer_robot.o : src/healer_robot.cpp include/healer_robot.h \
-                 include/robot.h
+healer_robot.o : src/robots/healer_robot.cpp include/robots/healer_robot.h \
+                 include/robots/robot.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-renderer.o : src/renderer.cpp include/renderer.h \
-             include/game_field.h include/game_window.h \
-             include/game_state.h include/robot.h \
-             include/ability_type.h include/status_type.h \
-             include/game_view.h
+renderer.o : src/graphics/renderer.cpp include/graphics/renderer.h \
+             include/game/game_field.h include/graphics/game_window.h \
+             include/game/game_state.h include/robots/robot.h \
+             include/abilities/ability_type.h include/statuses/status_type.h \
+             include/game/game_view.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-area_attack_ability.o : src/area_attack_ability.cpp \
-                        include/area_attack_ability.h \
-                        include/ability.h include/ability_constants.h \
-                        include/robot.h include/game_field.h \
-                        include/status_type.h
+area_attack_ability.o : src/abilities/area_attack_ability.cpp \
+                        include/abilities/area_attack_ability.h \
+                        include/abilities/ability.h include/abilities/ability_constants.h \
+                        include/robots/robot.h include/game/game_field.h \
+                        include/statuses/status_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-heal_ability.o : src/heal_ability.cpp include/heal_ability.h \
-                 include/ability.h include/ability_constants.h \
-                 include/robot.h include/status_type.h
+heal_ability.o : src/abilities/heal_ability.cpp include/abilities/heal_ability.h \
+                 include/abilities/ability.h include/abilities/ability_constants.h \
+                 include/robots/robot.h include/statuses/status_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-longrange_attack_ability.o : src/longrange_attack_ability.cpp \
-                              include/longrange_attack_ability.h \
-                              include/ability.h include/ability_constants.h \
-                              include/robot.h include/game_field.h \
-                              include/status_type.h
+longrange_attack_ability.o : src/abilities/longrange_attack_ability.cpp \
+                              include/abilities/longrange_attack_ability.h \
+                              include/abilities/ability.h include/abilities/ability_constants.h \
+                              include/robots/robot.h include/game/game_field.h \
+                              include/statuses/status_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-teleport_ability.o : src/teleport_ability.cpp \
-                     include/teleport_ability.h \
-                     include/ability.h include/ability_constants.h \
-                     include/robot.h include/game_field.h
+teleport_ability.o : src/abilities/teleport_ability.cpp \
+                     include/abilities/teleport_ability.h \
+                     include/abilities/ability.h include/abilities/ability_constants.h \
+                     include/robots/robot.h include/game/game_field.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-slowdown_status.o : src/slowdown_status.cpp \
-                    include/slowdown_status.h include/status.h \
-                    include/status_type.h include/ability_type.h
+slowdown_status.o : src/statuses/slowdown_status.cpp \
+                    include/statuses/slowdown_status.h include/statuses/status.h \
+                    include/statuses/status_type.h include/abilities/ability_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-overload_status.o : src/overload_status.cpp \
-                    include/overload_status.h include/status.h \
-                    include/status_type.h include/ability_type.h
+overload_status.o : src/statuses/overload_status.cpp \
+                    include/statuses/overload_status.h include/statuses/status.h \
+                    include/statuses/status_type.h include/abilities/ability_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-burn_status.o : src/burn_status.cpp \
-                include/burn_status.h include/status.h \
-                include/status_type.h include/ability_type.h \
-                include/robot.h
+burn_status.o : src/statuses/burn_status.cpp \
+                include/statuses/burn_status.h include/statuses/status.h \
+                include/statuses/status_type.h include/abilities/ability_type.h \
+                include/robots/robot.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-shield_status.o : src/shield_status.cpp \
-                  include/shield_status.h include/status.h \
-                  include/status_type.h include/ability_type.h \
-                  include/robot.h
+shield_status.o : src/statuses/shield_status.cpp \
+                  include/statuses/shield_status.h include/statuses/status.h \
+                  include/statuses/status_type.h include/abilities/ability_type.h \
+                  include/robots/robot.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-sfml_input.o : src/sfml_input.cpp include/sfml_input.h \
-               include/input.h include/command.h \
-               include/game_window.h include/ability_type.h
+sfml_input.o : src/input/sfml_input.cpp include/input/sfml_input.h \
+               include/input/input.h include/game/command.h \
+               include/graphics/game_window.h include/abilities/ability_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-level_loader.o : src/level_loader.cpp include/level_loader.h \
-                 include/level_data.h include/level_symbol.h \
-                 include/robot_type.h
+level_loader.o : src/levels/level_loader.cpp include/levels/level_loader.h \
+                 include/levels/level_data.h include/levels/level_symbol.h \
+                 include/robots/robot_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-fixed_level_generator.o : src/fixed_level_generator.cpp include/fixed_level_generator.h \
-                          include/level_data.h include/level_loader.h
+fixed_level_generator.o : src/levels/fixed_level_generator.cpp include/levels/fixed_level_generator.h \
+                          include/levels/level_data.h include/levels/level_loader.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-level_initializer.o : src/level_initializer.cpp include/level_initializer.h \
-                      include/game_field.h include/level_data.h \
-                      include/player_robot.h include/enemy_robot.h \
-                      include/healer_robot.h
+level_initializer.o : src/levels/level_initializer.cpp include/levels/level_initializer.h \
+                      include/game/game_field.h include/levels/level_data.h \
+                      include/robots/player_robot.h include/robots/enemy_robot.h \
+                      include/robots/healer_robot.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-random_level_generator.o : src/random_level_generator.cpp include/random_level_generator.h \
-                           include/level_data.h include/level_symbol.h \
-                           include/cell_status.h include/status_type.h
+random_level_generator.o : src/levels/random_level_generator.cpp include/levels/random_level_generator.h \
+                           include/levels/level_data.h include/levels/level_symbol.h \
+                           include/statuses/cell_status.h include/statuses/status_type.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-application.o : src/application.cpp include/application.h \
-                include/game.h include/game_window.h \
-                include/sfml_input.h include/renderer.h \
-                include/level_provider_factory.h \
-                include/application_state.h include/game_mode.h \
-                include/game_loop.h include/level_provider.h \
-                include/save_manager.h include/save_data.h \
-                include/log_config.h include/logger.h \
-                include/log_level.h
+application.o : src/app/application.cpp include/app/application.h \
+                include/game/game.h include/graphics/game_window.h \
+                include/input/sfml_input.h include/graphics/renderer.h \
+                include/levels/level_provider_factory.h \
+                include/app/application_state.h include/game/game_mode.h \
+                include/game/game_loop.h include/levels/level_provider.h \
+                include/save/save_manager.h include/save/save_data.h \
+                include/logging/log_config.h include/logging/logger.h \
+                include/logging/log_level.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-level_provider_factory.o : src/level_provider_factory.cpp include/level_provider_factory.h \
-                           include/game_mode.h include/level_provider.h \
-                           include/level_cycle.h include/game_loop.h \
-                           include/logger.h include/fixed_level_generator.h \
-                           include/random_level_generator.h
+level_provider_factory.o : src/levels/level_provider_factory.cpp include/levels/level_provider_factory.h \
+                           include/game/game_mode.h include/levels/level_provider.h \
+                           include/levels/level_cycle.h include/game/game_loop.h \
+                           include/logging/logger.h include/levels/fixed_level_generator.h \
+                           include/levels/random_level_generator.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-save_manager.o : src/save_manager.cpp include/save_manager.h include/save_data.h
+save_manager.o : src/save/save_manager.cpp include/save/save_manager.h include/save/save_data.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-log_config.o : src/log_config.cpp include/log_config.h include/log_level.h
+log_config.o : src/logging/log_config.cpp include/logging/log_config.h include/logging/log_level.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean :
