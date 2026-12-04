@@ -14,7 +14,7 @@ int Robot::ControlValue(int value, int min, int max) {
     return value;
 }
 
-Robot::Robot(int max_health, int attack, int max_energy, int experience_to_rank_up)
+Robot::Robot(int max_health, int attack, int max_energy, int experience_to_rank_up, int initial_rank)
     : max_health_(ControlValue(max_health, 1, kMaxValue)),
       health_(max_health_),
       attack_(ControlValue(attack, 0, kMaxAttack)),
@@ -23,7 +23,12 @@ Robot::Robot(int max_health, int attack, int max_energy, int experience_to_rank_
       experience_(0),
       experience_to_rank_up_(ControlValue(experience_to_rank_up, 1, kMaxValue)),
       rank_(1),
-      speed_(kMaxSpeed) {}
+      speed_(kMaxSpeed) {
+
+        const int controlled_rank = ControlValue(initial_rank, 1, kMaxValue);
+        while (rank_ < controlled_rank) LevelUp();
+        experience_ = 0;
+      }
 
 int Robot::GetMaxHealth() const {
     return max_health_;
@@ -283,4 +288,98 @@ void Robot::UpdateStatuses() {
 
 void Robot::Die() {
     SetHealth(0);
+}
+
+void Robot::ClearStatuses() {
+    statuses_.clear();
+}
+
+std::vector<std::pair<AbilityType, int>> Robot::GetAbilityStates() const {
+    std::vector<std::pair<AbilityType, int>> states;
+
+    for (const auto& ability : abilities_) {
+        if (ability != nullptr) {
+            states.emplace_back( ability->GetType(), ability->GetUpgradeCount());
+        }
+    }
+
+    return states;
+}
+
+std::vector<std::pair<StatusType, int>> Robot::GetStatusStates() const {
+    std::vector<std::pair<StatusType, int>> states;
+
+    for (const auto& status : statuses_) {
+        if (status != nullptr && !status->IsExpired()) {
+            states.emplace_back(status->GetType(), status->GetValue());
+        }
+    }
+
+    return states;
+}
+
+void Robot::RestoreAttributes(int max_health, int health, int attack, int max_energy, int energy,
+                              int experience, int experience_to_rank_up, int rank, int speed) {
+    max_health_ = ControlValue(max_health, 1, kMaxValue);
+    health_ = ControlValue(health, 0, max_health_);
+    attack_ = ControlValue(attack, 0, kMaxAttack);
+    max_energy_ = ControlValue(max_energy, 0, kMaxValue);
+    energy_ = ControlValue(energy, 0, max_energy_);
+    experience_ = ControlValue(experience, 0, kMaxValue);
+    experience_to_rank_up_ = ControlValue(experience_to_rank_up, 1, kMaxValue);
+    rank_ = ControlValue(rank, 1, kMaxValue);
+    speed_ = ControlValue(speed, 0, kMaxSpeed);
+}
+
+void Robot::ClearAbilities() {
+    abilities_.clear();
+}
+
+void Robot::RestoreAbility( AbilityType type, int upgrade_count) {
+    if (upgrade_count < 0) {
+        return;
+    }
+
+    if (!HasAbility(type)) {
+        AddAbility(type);
+    }
+
+    if (!HasAbility(type)) {
+        return;
+    }
+
+    for (int upgrade_index = 0; upgrade_index < upgrade_count; ++upgrade_index) {
+        UpgradeAbility(type);
+    }
+}
+
+void Robot::RestoreStatus(StatusType type, int amount) {
+    if (amount <= 0) {
+        return;
+    }
+
+    for (auto& status : statuses_) {
+        if (status != nullptr && status->GetType() == type) {
+            status->Add(amount);
+            return;
+        }
+    }
+
+    switch (type) {
+        case StatusType::kSlowdown:
+            statuses_.push_back(std::make_unique<SlowdownStatus>(amount));
+            break;
+
+        case StatusType::kOverload:
+            statuses_.push_back(std::make_unique<OverloadStatus>());
+            break;
+
+        case StatusType::kBurn:
+            statuses_.push_back(std::make_unique<BurnStatus>(amount));
+            break;
+
+        case StatusType::kShield:
+            statuses_.push_back(std::make_unique<ShieldStatus>(amount));
+            break;
+    }
 }

@@ -1,0 +1,20 @@
+MoveUp Up
+MoveDown Down
+MoveLeft Left
+MoveRight Right
+
+Heal H
+Teleport T
+AreaAttack A
+LongrangeAttack R
+
+OpenDisplayMode L
+DisplayMode1 Num1
+DisplayMode2 Num2
+DisplayMode3 Num3
+DisplayMode4 Num4
+
+OpenMenu M
+SaveGame S
+LoadGame O
+Cancel Escape

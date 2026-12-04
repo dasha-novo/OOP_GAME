@@ -1,6 +1,8 @@
 #include <cstdlib>
 #include <algorithm>
+#include <utility>
 
+#include "level_data.h"
 #include "game_field.h"
 #include "robot.h"
 
@@ -14,61 +16,7 @@ GameField::GameField(int width, int height)
     : width_(ControlSize(width)), 
       height_(ControlSize(height)),
       cells_(std::vector<std::vector<Cell>>(height_, std::vector<Cell>(width_, Cell(true)))),
-      rng_(std::random_device{}()) { 
-    GenerateCells();
-}
-
-void GameField::GenerateCells() {
-  std::bernoulli_distribution blocked(0.1);
-
-  std::uniform_int_distribution<int> slowdown_random_value(0, 99);
-  std::uniform_int_distribution<int> status_count_random_value(0, 99);
-  std::uniform_int_distribution<int> status_type_random_value(0, 3);
-
-  for (int y=0; y < height_; y++) {
-    for (int x=0; x < width_; x++) {
-      if (blocked(rng_)) {
-        cells_[y][x] = Cell(false);
-        continue;
-      }
-
-      int random_value = slowdown_random_value(rng_);
-      int slowdown = 0;
-
-      if (random_value < 85) {
-        slowdown = 0;
-      } else if (random_value < 97) {
-        slowdown = 1;
-      } else if (random_value < 99) {
-        slowdown = 2;
-      } else slowdown = 3;
-
-      cells_[y][x] = Cell(true, slowdown);
-
-      random_value = status_count_random_value(rng_);
-      int count_status = 0;
-
-      if (random_value > 94) {
-        count_status = 2;
-      } else if (random_value > 79) {
-        count_status = 1;
-      }
-
-      for (int i=0; i < count_status; ++i) {
-        int random_type = status_type_random_value(rng_);
-        if (random_type == 0) {
-          cells_[y][x].AddStatus(StatusType::kSlowdown, 1);
-        } else if (random_type == 1) {
-          cells_[y][x].AddStatus(StatusType::kOverload, 1);
-        } else if (random_type == 2) {
-          cells_[y][x].AddStatus(StatusType::kBurn, 5);
-        } else {
-          cells_[y][x].AddStatus(StatusType::kShield, 50);
-        }
-      }
-    }
-  }
-}
+      rng_(std::random_device{}()) {}
 
 int GameField::GetWidth() const {
   return width_;
@@ -295,4 +243,93 @@ bool GameField::HasCellStatuses(int x, int y) const {
     }
 
     return cells_[y][x].HasStatuses();
+}
+
+bool GameField::SetCell(int x, int y, bool passable, int slowdown) {
+    if (x < 0 || x >= width_ || y < 0 || y >= height_) {
+        return false;
+    }
+    cells_[y][x] = Cell(passable, slowdown);
+    return true;
+}
+
+bool GameField::AddStatusToCell(int x, int y, StatusType type, int amount) {
+    if (x < 0 || x >= width_ || y < 0 || y >= height_) {
+        return false;
+    }
+    if (amount <= 0) return false;
+
+    cells_[y][x].AddStatus(type, amount);
+    return true;
+}
+
+bool GameField::ApplyLevel(const LevelData& level) {
+    if (level.width < kMinFieldSize || level.width > kMaxFieldSize ||
+        level.height < kMinFieldSize || level.height > kMaxFieldSize) {
+        return false;
+    }
+
+    if (level.cells.size() != static_cast<std::size_t>(level.height)) {
+        return false;
+    }
+
+    for (const auto& row : level.cells) {
+        if (row.size() != static_cast<std::size_t>(level.width)) {
+            return false;
+        }
+    }
+
+    std::vector<std::vector<Cell>> new_cells;
+    new_cells.reserve(level.height);
+
+    for (int y = 0; y < level.height; ++y) {
+        std::vector<Cell> new_row;
+        new_row.reserve(level.width);
+
+        for (int x = 0; x < level.width; ++x) {
+            const LevelCellData& cell_data = level.cells[y][x];
+            new_row.emplace_back(cell_data.passable, cell_data.slowdown);
+            Cell& new_cell = new_row.back();
+
+            for (const CellStatus& status : cell_data.statuses) {
+                new_cell.AddStatus(status.type, status.amount);
+            }
+        }
+
+        new_cells.push_back(std::move(new_row));
+    }
+
+    width_ = level.width;
+    height_ = level.height;
+    cells_ = std::move(new_cells);
+    return true;
+}
+
+bool GameField::ExportLevel(LevelData& level) const {
+    LevelData exported_level;
+
+    exported_level.width = width_;
+    exported_level.height = height_;
+    exported_level.cells.reserve(height_);
+
+    for (int y = 0; y < height_; ++y) {
+        std::vector<LevelCellData> row;
+        row.reserve(width_);
+
+        for (int x = 0; x < width_; ++x) {
+            const Cell& cell = cells_[y][x];
+
+            LevelCellData cell_data;
+            cell_data.passable = cell.IsPassable();
+            cell_data.slowdown = cell.GetSlowdown();
+            cell_data.statuses = cell.GetStatuses();
+
+            row.push_back(cell_data);
+        }
+
+        exported_level.cells.push_back(row);
+    }
+
+    level = std::move(exported_level);
+    return true;
 }

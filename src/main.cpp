@@ -1,7 +1,10 @@
-#include "game.h"
+#include <string>
+#include <vector>
+
+#include "application.h"
 
 int main() {
-  Game game;
-  game.Run();
-  return 0;
+    Application application(std::vector<std::string>{"levels/level1.txt", "levels/level2.txt"});
+    application.Run();
+    return 0;
 }

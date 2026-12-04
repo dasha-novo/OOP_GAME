@@ -1,11 +1,14 @@
-#include "game.h"
-
 #include <iostream>
+#include <utility>
 
-Game::Game()
-    : window_(800, 900, "My sweet game^^"),
-      field_(20, 20),
-      renderer_(kCellSize),
+#include "game.h"
+#include "logger.h"
+
+Game::Game(std::unique_ptr<LevelProvider> level_provider, GameMode game_mode, ILogger& logger)
+    : field_(kInitialFieldWidth, kInitialFieldHeight),
+      level_provider_(std::move(level_provider)),
+      logger_(logger),
+      level_initializer_(),
       player_robot_(100, 25, 100, 100),
       enemy_robots_(),
       healer_robots_(),
@@ -16,20 +19,10 @@ Game::Game()
       ability_message_(),
       defeated_enemies_count_(0),
       player_move_pending_(false),
-      game_state_(GameState::kChoosingAbility) {
-        enemy_robots_.push_back(EnemyRobot(100, 25, 100, 100));
-        enemy_robots_.push_back(EnemyRobot(100, 25, 100, 100));
-        enemy_robots_.push_back(EnemyRobot(100, 25, 100, 100));
-        healer_robots_.push_back(HealerRobot(70, 10, 120, 100));
-}
-
-void Game::Run() {
-  while(window_.IsOpen()) {
-    HandleEvents();
-    Update();
-    Render();
-    }
-}
+      game_state_(GameState::kChoosingAbility), 
+      quit_requested_(false),
+      game_mode_(game_mode),
+      current_level_number_(kFirstLevelNumber) {}
 
 void Game::MoveRobotRandomly(Robot& robot) {
   int moved_cells = 0;
@@ -115,201 +108,31 @@ void Game::ProcessTurn() {
   CheckGameState();
 }
 
-void Game::HandleEvents() {
-  sf::Event event;
-
-  while (window_.PollEvent(event)) {
-    if (event.type == sf::Event::Closed) {
-      window_.Close();
-    }
-
-    if (player_move_pending_) continue;
-
-    if (game_state_ == GameState::kChoosingAbility) {
-      if (event.type == sf::Event::KeyPressed) {
-          ChooseInitialAbility(event.key.code);
-      }
-      continue;
-    }
-
-    if (game_state_ == GameState::kChoosingDisplayMode) {
-      if (event.type == sf::Event::KeyPressed) {
-          ChooseDisplayMode(event.key.code);
-      }
-      continue;
-    }
-
-    if (game_state_ == GameState::kChoosingRankAbility) {
-      if (event.type == sf::Event::KeyPressed) {
-          ChooseRankAbility(event.key.code);
-      }
-      continue;
-    }
-
-    if (game_state_ != GameState::kPlaying) continue;
-
-    if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left) {
-      HandleTargetClick(event.mouseButton.x, event.mouseButton.y);
-      continue;
-    }
-
-    if (event.type != sf::Event::KeyPressed) continue;
-
-    if (waiting_for_target_) continue;
-
-    MoveResult player_action_result = MoveResult::kFailed;
-    int moved_cells = 0;
-    bool ability_used = false;
-
-    int move_start_x = -1;
-    int move_start_y = -1;
-
-    field_.GetRobotPosition(player_robot_, move_start_x, move_start_y);
-
-    int move_delta_x = 0;
-    int move_delta_y = 0;
-
-    switch (event.key.code) {
-      case sf::Keyboard::Left:
-        player_robot_.UpdateStatuses();
-        if (player_robot_.IsAlive()) {
-          move_delta_x = -1;
-          move_delta_y = 0;
-          player_action_result = field_.MoveRobot(player_robot_, -1, 0, moved_cells);
-        }
-        break;
-
-      case sf::Keyboard::Right:
-        player_robot_.UpdateStatuses();
-        if (player_robot_.IsAlive()) {
-          move_delta_x = 1;
-          move_delta_y = 0;
-          player_action_result = field_.MoveRobot(player_robot_, 1, 0, moved_cells);
-        }
-        break;
-
-      case sf::Keyboard::Up:
-        player_robot_.UpdateStatuses();
-        if (player_robot_.IsAlive()) {
-          move_delta_x = 0;
-          move_delta_y = -1;
-          player_action_result = field_.MoveRobot(player_robot_, 0, -1, moved_cells);
-        }
-        break;
-
-      case sf::Keyboard::Down:
-        player_robot_.UpdateStatuses();
-        if (player_robot_.IsAlive()) {
-          move_delta_x = 0;
-          move_delta_y = 1;
-          player_action_result =  field_.MoveRobot(player_robot_, 0, 1, moved_cells);
-        }
-        break;
-
-      case sf::Keyboard::H:
-        player_robot_.UpdateStatuses();
-        if (player_robot_.IsAlive()) {
-          ability_used = UseImmediateAbility(AbilityType::kHeal);
-        }
-        break;
-
-      case sf::Keyboard::A:
-        player_robot_.UpdateStatuses();
-        if (player_robot_.IsAlive()) {
-          ability_used = UseImmediateAbility(AbilityType::kAreaAttack);
-          if (ability_used) {
-            int player_x{-1};
-            int player_y{-1};
-
-            if (field_.GetRobotPosition(player_robot_, player_x, player_y)) {
-                renderer_.ShowAreaEffect(player_x, player_y, 1);
-            }
-          }
-        }
-        break;
-
-      case sf::Keyboard::T:
-        StartTargetAbility(AbilityType::kTeleport);
-        break;
-
-      case sf::Keyboard::R:
-        StartTargetAbility(AbilityType::kLongrangeAttack);
-        break;
-
-      case sf::Keyboard::L:
-        game_state_ = GameState::kChoosingDisplayMode;
-        break;
-
-      default:
-        break;
-    }
-
-    if (!player_robot_.IsAlive()) {
-      CheckGameState();
-      continue;
-    }
-
-    if (moved_cells > 0 && player_robot_.IsAlive()) {
-      player_robot_.RestoreEnergy(moved_cells * kEnergyPerCell);
-    }
-
-    if (player_action_result != MoveResult::kFailed) {
-      ability_message_.clear();
-
-      if (moved_cells > 0 && player_robot_.IsAlive() && move_start_x >= 0) {
-          renderer_.ShowPlayerMovement(move_start_x, move_start_y, move_delta_x, move_delta_y, moved_cells);
-          player_move_pending_ = true;
-      } else {
-          ProcessTurn();
-      }
-    } else if (ability_used) {
-      ability_message_.clear();
-      CheckGameState();
-    }
-  }
-}
-
-void Game::Update() {
-  if (player_move_pending_ && !renderer_.IsPlayerMovementActive()) {
+void Game::Update(bool movement_animation_active) {
+    if (player_move_pending_ && !movement_animation_active) {
         player_move_pending_ = false;
         ProcessTurn();
     }
 }
 
-void Game::Render() {
-  window_.Clear();
-  renderer_.Render(field_, window_, game_state_, player_robot_, ability_message_);
-  window_.Display();
-}
-
-
-bool Game::InitializeRobots() {
-  if (!field_.PlaceRobotOnFreeCell(player_robot_)) {
-    return false;
-  }
-
-  std::uniform_int_distribution<> dist(0, 1);
-  for (EnemyRobot& enemy : enemy_robots_) {
-    int random_ability = dist(rng_);
-
-    if (random_ability == 0) {
-      enemy.AddAbility(AbilityType::kHeal);
-    } else {
-      enemy.AddAbility(AbilityType::kTeleport);
+bool Game::InitializeRobots(const LevelData& level) {
+    if (!level_initializer_.Initialize(level, field_, player_robot_, enemy_robots_, healer_robots_)) {
+        return false;
     }
 
-    if (!field_.PlaceRobotOnFreeCell(enemy)) {
-      return false;
-    }
-  }
+    std::uniform_int_distribution<> dist(0, 1);
 
-  for (HealerRobot& healer : healer_robots_) {
-    if (!field_.PlaceRobotOnFreeCell(healer)) {
-      return false;
-    }
-  }
+    for (EnemyRobot& enemy : enemy_robots_) {
+        int random_ability = dist(rng_);
 
-  return true;
+        if (random_ability == 0) {
+            enemy.AddAbility(AbilityType::kHeal);
+        } else {
+            enemy.AddAbility(AbilityType::kTeleport);
+        }
+    }
+
+    return true;
 }
 
 bool Game::AreAllEnemiesDefeated() const {
@@ -320,19 +143,35 @@ bool Game::AreAllEnemiesDefeated() const {
 }
 
 void Game::CheckGameState() {
-  UpdatePlayerExperience();
-  
-  if (!player_robot_.IsAlive()) {
-    game_state_ = GameState::kGameOver;
-  } else if (game_state_ == GameState::kChoosingRankAbility) {
-    return;
-  } else if (AreAllEnemiesDefeated()) {
-    game_state_ = GameState::kVictory;
-  }
+    UpdatePlayerExperience();
+
+    if (!player_robot_.IsAlive()) {
+        game_state_ = GameState::kGameOver;
+        logger_.Log(LogLevel::kGameInfo, "Player defeated");
+        return;
+    }
+
+    if (game_state_ == GameState::kChoosingRankAbility) {
+        return;
+    }
+
+    if (!AreAllEnemiesDefeated()) {
+        return;
+    }
+
+    if (level_provider_ != nullptr && level_provider_->HasNextLevel()) {
+        if (!StartNextLevel()) {
+            game_state_ = GameState::kGameOver;
+        }
+    } else {
+        game_state_ = GameState::kVictory;
+        logger_.Log(LogLevel::kGameInfo, "Game won");
+    }
 }
 
 void Game::ShowMissingAbilityError() {
     ability_message_ = "Error! Ability is missing.";
+    logger_.Log(LogLevel::kGameError, "Ability is missing");
 }
 
 bool Game::UseImmediateAbility(AbilityType type) {
@@ -396,7 +235,7 @@ void Game::HandleTargetClick(int mouse_x, int mouse_y) {
 
     if (ability_used) {
       if (used_ability == AbilityType::kLongrangeAttack) {
-          renderer_.ShowLongrangeEffect(goal_x, goal_y);
+          visual_events_.push_back(VisualEvent{VisualEventType::kLongrangeEffect, goal_x, goal_y, 0, 0, 0, 0});
       }
 
       ability_message_.clear();
@@ -409,34 +248,14 @@ void Game::HandleTargetClick(int mouse_x, int mouse_y) {
     }
 }
 
-bool Game::ChooseInitialAbility(sf::Keyboard::Key key) {
-    AbilityType selected_ability = AbilityType::kNone;
-
-    switch (key) {
-        case sf::Keyboard::H:
-            selected_ability = AbilityType::kHeal;
-            break;
-
-        case sf::Keyboard::T:
-            selected_ability = AbilityType::kTeleport;
-            break;
-
-        case sf::Keyboard::A:
-            selected_ability = AbilityType::kAreaAttack;
-            break;
-
-        case sf::Keyboard::R:
-            selected_ability = AbilityType::kLongrangeAttack;
-            break;
-
-        default:
-            return false;
+bool Game::ChooseInitialAbility(AbilityType selected_ability) {
+    if (selected_ability == AbilityType::kNone) {
+        return false;
     }
 
     player_robot_.AddAbility(selected_ability);
 
-    is_initialized_ = InitializeRobots();
-
+    is_initialized_ = InitializeNextLevel();
     if (is_initialized_) {
         game_state_ = GameState::kPlaying;
     } else {
@@ -465,28 +284,9 @@ void Game::UpdatePlayerExperience() {
     }
 }
 
-bool Game::ChooseRankAbility(sf::Keyboard::Key key) {
-    AbilityType selected_ability = AbilityType::kNone;
-
-    switch (key) {
-        case sf::Keyboard::H:
-            selected_ability = AbilityType::kHeal;
-            break;
-
-        case sf::Keyboard::T:
-            selected_ability = AbilityType::kTeleport;
-            break;
-
-        case sf::Keyboard::A:
-            selected_ability = AbilityType::kAreaAttack;
-            break;
-
-        case sf::Keyboard::R:
-            selected_ability = AbilityType::kLongrangeAttack;
-            break;
-
-        default:
-            return false;
+bool Game::ChooseRankAbility(AbilityType selected_ability) {
+    if (selected_ability == AbilityType::kNone) {
+        return false;
     }
 
     if (player_robot_.HasAbility(selected_ability)) {
@@ -495,7 +295,6 @@ bool Game::ChooseRankAbility(sf::Keyboard::Key key) {
         }
     } else {
         player_robot_.AddAbility(selected_ability);
-
         if (!player_robot_.HasAbility(selected_ability)) {
             return false;
         }
@@ -503,35 +302,505 @@ bool Game::ChooseRankAbility(sf::Keyboard::Key key) {
 
     ability_message_.clear();
     game_state_ = GameState::kPlaying;
+    CheckGameState();
+    return true;
+}
+
+void Game::ChooseDisplayMode(int option) {
+    if (option < kFirstDisplayModeOption || option > kLastDisplayModeOption) {
+        return;
+    }
+
+    VisualEvent event;
+    event.type = VisualEventType::kSetDisplayMode;
+    event.option = option;
+
+    visual_events_.push_back(event);
+    game_state_ = GameState::kPlaying;
+}
+
+void Game::HandleCommand(const Command& command) {
+    if (command.type == CommandType::kQuit) {
+        quit_requested_ = true;
+        return;
+    }
+
+    if (player_move_pending_) {
+        return;
+    }
+
+    if (game_state_ == GameState::kChoosingAbility) {
+        if (command.type == CommandType::kUseAbility) {
+            ChooseInitialAbility(command.ability);
+        }
+        return;
+    }
+
+    if (game_state_ == GameState::kChoosingDisplayMode) {
+        if (command.type == CommandType::kSelectOption) {
+            ChooseDisplayMode(command.option);
+        } else if (command.type == CommandType::kCancel) {
+            game_state_ = GameState::kPlaying;
+        }
+        return;
+    }
+
+    if (game_state_ == GameState::kChoosingRankAbility) {
+        if (command.type == CommandType::kUseAbility) {
+            ChooseRankAbility(command.ability);
+        }
+        return;
+    }
+
+    if (game_state_ != GameState::kPlaying) {
+        return;
+    }
+
+    if (command.type == CommandType::kTargetClick) {
+        HandleTargetClick(command.mouse_x, command.mouse_y);
+        return;
+    }
+
+    if (waiting_for_target_) {
+        if (command.type == CommandType::kCancel) {
+            waiting_for_target_ = false;
+            pending_ability_ = AbilityType::kNone;
+        }
+        return;
+    }
+
+    if (command.type == CommandType::kCancel) {
+        return;
+    }
+
+    if (command.type == CommandType::kOpenDisplayMode) {
+        game_state_ = GameState::kChoosingDisplayMode;
+        return;
+    }
+
+    if (command.type == CommandType::kMove) {
+        int move_start_x = -1;
+        int move_start_y = -1;
+        field_.GetRobotPosition(player_robot_, move_start_x, move_start_y);
+
+        player_robot_.UpdateStatuses();
+
+        if (!player_robot_.IsAlive()) {
+            CheckGameState();
+            return;
+        }
+
+        int moved_cells = 0;
+
+        MoveResult result = field_.MoveRobot(player_robot_, command.delta_x, command.delta_y, moved_cells);
+
+        if (!player_robot_.IsAlive()) {
+            CheckGameState();
+            return;
+        }
+
+        if (moved_cells > 0) {
+            player_robot_.RestoreEnergy(moved_cells * kEnergyPerCell);
+        }
+
+        if (result == MoveResult::kFailed) {
+            return;
+        }
+
+        ability_message_.clear();
+
+        if (moved_cells > 0 && move_start_x >= 0) {
+            visual_events_.push_back(VisualEvent{VisualEventType::kPlayerMovement, 
+                                    move_start_x, move_start_y, command.delta_x, command.delta_y, moved_cells, 0});
+            player_move_pending_ = true;
+            logger_.Log(LogLevel::kGameInfo, "Player moved");
+        } else {
+            ProcessTurn();
+        }
+
+        return;
+    }
+
+    if (command.type == CommandType::kUseAbility) {
+        if (command.ability == AbilityType::kTeleport || command.ability == AbilityType::kLongrangeAttack) {
+            StartTargetAbility(command.ability);
+            return;
+        }
+
+        if (command.ability != AbilityType::kHeal && command.ability != AbilityType::kAreaAttack) {
+            return;
+        }
+
+        player_robot_.UpdateStatuses();
+
+        if (!player_robot_.IsAlive()) {
+            CheckGameState();
+            return;
+        }
+
+        bool ability_used = UseImmediateAbility(command.ability);
+
+        if (ability_used &&
+            command.ability == AbilityType::kAreaAttack) {
+            int player_x = -1;
+            int player_y = -1;
+
+            if (field_.GetRobotPosition(player_robot_, player_x, player_y)) {
+                visual_events_.push_back(VisualEvent{VisualEventType::kAreaEffect, player_x, player_y, 0, 0, 0, 1});
+            }
+        }
+
+        if (!player_robot_.IsAlive()) {
+            CheckGameState();
+            return;
+        }
+
+        if (ability_used) {
+            logger_.Log(LogLevel::kGameInfo, "Player used an ability");
+            ability_message_.clear();
+            CheckGameState();
+        }
+    }
+}
+
+bool Game::InitializeNextLevel() {
+    if (level_provider_ == nullptr) {
+        return false;
+    }
+
+    const std::size_t level_number = level_provider_->GetNextLevelNumber();
+
+    LevelData level;
+    if (level_provider_ == nullptr || !level_provider_->LoadNextLevel(level)) {
+        return false;
+    }
+
+    current_level_number_ = level_number;
+    return InitializeRobots(level);
+}
+
+void Game::PreparePlayerForNextLevel() {
+    player_robot_.ClearStatuses();
+    player_robot_.SetEnergy(player_robot_.GetMaxEnergy());
+    defeated_enemies_count_ = 0;
+    waiting_for_target_ = false;
+    pending_ability_ = AbilityType::kNone;
+    ability_message_.clear();
+    player_move_pending_ = false;
+}
+
+bool Game::StartNextLevel() {
+    if (level_provider_ == nullptr || !level_provider_->HasNextLevel()) {
+        return false;
+    }
+    PreparePlayerForNextLevel();
+
+    if (!InitializeNextLevel()) {
+        return false;
+    }
+
+    game_state_ = GameState::kPlaying;
+    logger_.Log(LogLevel::kGameInfo, "Next level started");
+    return true;
+}
+
+GameView Game::GetView() const {
+    return GameView{field_, player_robot_, game_state_, ability_message_};
+}
+
+void Game::ProcessCommand(const Command& command) {
+    HandleCommand(command);
+}
+
+bool Game::IsQuitRequested() const {
+    return quit_requested_;
+}
+
+std::vector<VisualEvent> Game::TakeVisualEvents() {
+    std::vector<VisualEvent> events = std::move(visual_events_);
+    visual_events_.clear();
+    return events;
+}
+
+SavedRobot Game::CreateSavedRobot(const Robot& robot, RobotType type) const {
+    SavedRobot saved_robot;
+
+    saved_robot.type = type;
+    saved_robot.max_health = robot.GetMaxHealth();
+    saved_robot.health = robot.GetHealth();
+    saved_robot.attack = robot.GetAttack();
+    saved_robot.max_energy = robot.GetMaxEnergy();
+    saved_robot.energy = robot.GetEnergy();
+    saved_robot.experience = robot.GetExperience();
+    saved_robot.experience_to_rank_up = robot.GetExperienceToRankUp();
+    saved_robot.rank = robot.GetRank();
+    saved_robot.speed = robot.GetSpeed();
+
+    int robot_x = -1;
+    int robot_y = -1;
+
+    saved_robot.placed = field_.GetRobotPosition(robot, robot_x, robot_y);
+
+    if (saved_robot.placed) {
+        saved_robot.x = robot_x;
+        saved_robot.y = robot_y;
+    }
+
+    for (const auto& ability_state : robot.GetAbilityStates()) {
+        saved_robot.abilities.push_back(SavedAbility{ability_state.first, ability_state.second});
+    }
+
+    for (const auto& status_state : robot.GetStatusStates()) {
+        saved_robot.statuses.push_back(SavedStatus{status_state.first, status_state.second});
+    }
+
+    return saved_robot;
+}
+
+SaveData Game::CreateSaveData() const {
+    SaveData data;
+
+    data.mode = game_mode_;
+    data.game_state = game_state_;
+    data.defeated_enemies_count = defeated_enemies_count_;
+
+    if (level_provider_ != nullptr) {
+        data.next_level_number = level_provider_->GetNextLevelNumber();
+    }
+
+    LevelData field_data;
+
+    if (!field_.ExportLevel(field_data)) {
+        return SaveData{};
+    }
+
+    data.field_width = field_data.width;
+    data.field_height = field_data.height;
+
+    data.cells.reserve(static_cast<std::size_t>(field_data.width * field_data.height));
+
+    for (int y = 0; y < field_data.height; ++y) {
+        for (int x = 0; x < field_data.width; ++x) {
+            const LevelCellData& source_cell = field_data.cells[y][x];
+
+            SavedCell saved_cell;
+            saved_cell.passable = source_cell.passable;
+            saved_cell.slowdown = source_cell.slowdown;
+
+            for (const CellStatus& status : source_cell.statuses) {
+                saved_cell.statuses.push_back(SavedStatus{status.type, status.amount});
+            }
+
+            data.cells.push_back(saved_cell);
+        }
+    }
+
+    data.robots.push_back(CreateSavedRobot(player_robot_, RobotType::kPlayer));
+
+    for (const EnemyRobot& enemy : enemy_robots_) {
+        data.robots.push_back(CreateSavedRobot(enemy, RobotType::kEnemy));
+    }
+
+    for (const HealerRobot& healer : healer_robots_) {
+        data.robots.push_back(CreateSavedRobot(healer, RobotType::kHealer));
+    }
+
+    return data;
+}
+
+bool Game::CanSave() const {
+    return game_state_ == GameState::kPlaying && !player_move_pending_ && !waiting_for_target_ && player_robot_.IsAlive();
+}
+
+bool Game::BuildLevelDataFromSave(const SaveData& data, LevelData& level) const {
+    if (data.field_width < GameField::kMinFieldSize || data.field_width > GameField::kMaxFieldSize ||
+        data.field_height < GameField::kMinFieldSize || data.field_height > GameField::kMaxFieldSize) {
+        return false;
+    }
+
+    const std::size_t expected_cell_count = static_cast<std::size_t>(data.field_width) * static_cast<std::size_t>(data.field_height);
+
+    if (data.cells.size() != expected_cell_count) {
+        return false;
+    }
+
+    LevelData restored_level;
+    restored_level.width = data.field_width;
+    restored_level.height = data.field_height;
+    restored_level.cells.assign(restored_level.height, std::vector<LevelCellData>(restored_level.width));
+
+    for (int y = 0; y < restored_level.height; ++y) {
+        for (int x = 0; x < restored_level.width; ++x) {
+            const std::size_t cell_index = static_cast<std::size_t>(y) * static_cast<std::size_t>(restored_level.width) + static_cast<std::size_t>(x);
+            const SavedCell& saved_cell = data.cells[cell_index];
+            LevelCellData& cell_data = restored_level.cells[y][x];
+
+            cell_data.passable = saved_cell.passable;
+            cell_data.slowdown = saved_cell.slowdown;
+
+            for (const SavedStatus& saved_status : saved_cell.statuses) {
+                cell_data.statuses.push_back(CellStatus{saved_status.type, saved_status.value});
+            }
+        }
+    }
+
+    level = std::move(restored_level);
+    return true;
+}
+
+void Game::RestoreRobotState(const SavedRobot& saved_robot, Robot& robot) const {
+    robot.RestoreAttributes(
+        saved_robot.max_health,
+        saved_robot.health,
+        saved_robot.attack,
+        saved_robot.max_energy,
+        saved_robot.energy,
+        saved_robot.experience,
+        saved_robot.experience_to_rank_up,
+        saved_robot.rank,
+        saved_robot.speed
+    );
+
+    robot.ClearAbilities();
+    robot.ClearStatuses();
+
+    for (const SavedAbility& saved_ability : saved_robot.abilities) {
+        robot.RestoreAbility(saved_ability.type, saved_ability.upgrade_count);
+    }
+
+    for (const SavedStatus& saved_status : saved_robot.statuses) {
+        robot.RestoreStatus( saved_status.type, saved_status.value);
+    }
+}
+
+bool Game::RestoreSaveData(const SaveData& data) {
+    if (level_provider_ == nullptr || data.next_level_number < kFirstLevelNumber) {
+        return false;
+    }
+
+    LevelData restored_level;
+    if (!BuildLevelDataFromSave(data, restored_level)) {
+        return false;
+    }
+
+    std::vector<std::vector<bool>> occupied(restored_level.height, std::vector<bool>( restored_level.width, false));
+
+    const SavedRobot* saved_player = nullptr;
+    std::size_t enemy_count = 0;
+    std::size_t healer_count = 0;
+    int player_count = 0;
+
+    for (const SavedRobot& saved_robot : data.robots) {
+        if (saved_robot.type == RobotType::kPlayer) {
+            ++player_count;
+            saved_player = &saved_robot;
+        } else if (saved_robot.type == RobotType::kEnemy) {
+            ++enemy_count;
+        } else if (saved_robot.type == RobotType::kHealer) {
+            ++healer_count;
+        } else {
+            return false;
+        }
+
+        if (saved_robot.type == RobotType::kPlayer && !saved_robot.placed) {
+            return false;
+        }
+
+        if (!saved_robot.placed) {
+            if (saved_robot.health > 0) {
+                return false;
+            }
+
+            continue;
+        }
+
+        if (saved_robot.x < 0 || saved_robot.x >= restored_level.width || saved_robot.y < 0 || saved_robot.y >= restored_level.height) {
+            return false;
+        }
+
+        if (!restored_level.cells[saved_robot.y][saved_robot.x].passable) {
+            return false;
+        }
+
+        if (occupied[saved_robot.y][saved_robot.x]) {
+            return false;
+        }
+
+        occupied[saved_robot.y][saved_robot.x] = true;
+    }
+
+    if (player_count != 1 || saved_player == nullptr) {
+        return false;
+    }
+
+    if (!level_provider_->SetNextLevelNumber(data.next_level_number)) {
+        return false;
+    }
+
+    if (!field_.ApplyLevel(restored_level)) {
+        return false;
+    }
+
+    RestoreRobotState(*saved_player, player_robot_);
+
+    enemy_robots_.clear();
+    healer_robots_.clear();
+
+    enemy_robots_.reserve(enemy_count);
+    healer_robots_.reserve(healer_count);
+
+    for (const SavedRobot& saved_robot : data.robots) {
+        if (saved_robot.type == RobotType::kEnemy) {
+            enemy_robots_.emplace_back(saved_robot.max_health, saved_robot.attack,
+                                       saved_robot.max_energy, saved_robot.experience_to_rank_up);
+
+            RestoreRobotState(saved_robot, enemy_robots_.back());
+
+            if (saved_robot.placed && !field_.PlaceRobot(enemy_robots_.back(), saved_robot.x, saved_robot.y)) {
+                return false;
+            }
+        }
+
+        if (saved_robot.type == RobotType::kHealer) {
+            healer_robots_.emplace_back(saved_robot.max_health, saved_robot.attack, 
+                                        saved_robot.max_energy, saved_robot.experience_to_rank_up);
+
+            RestoreRobotState( saved_robot, healer_robots_.back());
+
+            if (saved_robot.placed && !field_.PlaceRobot(healer_robots_.back(), saved_robot.x, saved_robot.y)) {
+                return false;
+            }
+        }
+    }
+
+    RestoreRobotState(*saved_player, player_robot_);
+
+    if (!field_.PlaceRobot(player_robot_, saved_player->x, saved_player->y)) {
+        return false;
+    }
+
+    game_mode_ = data.mode;
+    game_state_ = data.game_state;
+    defeated_enemies_count_ = data.defeated_enemies_count;
+
+    if (data.next_level_number > kFirstLevelNumber) {
+        current_level_number_ = data.next_level_number - 1;
+    } else {
+        current_level_number_ = kFirstLevelNumber;
+    }
+
+    is_initialized_ = true;
+    waiting_for_target_ = false;
+    pending_ability_ = AbilityType::kNone;
+    ability_message_.clear();
+    player_move_pending_ = false;
+    visual_events_.clear();
+    quit_requested_ = false;
 
     return true;
 }
 
-void Game::ChooseDisplayMode(sf::Keyboard::Key key) {
-    switch (key) {
-        case sf::Keyboard::Num1:
-            renderer_.SetDisplayMode(DisplayMode::kStandard);
-            break;
-
-        case sf::Keyboard::Num2:
-            renderer_.SetDisplayMode(DisplayMode::kEnemies);
-            break;
-
-        case sf::Keyboard::Num3:
-            renderer_.SetDisplayMode(DisplayMode::kImpassableCells);
-            break;
-
-        case sf::Keyboard::Num4:
-            renderer_.SetDisplayMode(DisplayMode::kStatusCells);
-            break;
-
-        case sf::Keyboard::Escape:
-            game_state_ = GameState::kPlaying;
-            return;
-
-        default:
-            return;
-    }
-
-    game_state_ = GameState::kPlaying;
+bool Game::CanLoad() const {
+    return game_state_ == GameState::kPlaying && !player_move_pending_ &&
+           !waiting_for_target_ && player_robot_.IsAlive();
 }

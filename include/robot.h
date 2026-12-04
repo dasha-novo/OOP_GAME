@@ -3,22 +3,18 @@
 
 #include <memory>
 #include <vector>
+#include <utility>
 
 #include "ability_type.h"
 #include "ability.h"
 #include "status.h"
-
-enum class RobotType {
-  kPlayer,
-  kHealer,
-  kEnemy
-};
+#include "robot_type.h"
 
 class GameField;
 
 class Robot {
   public:
-  Robot(int max_health, int attack, int max_energy, int experience_to_rank_up);
+  Robot(int max_health, int attack, int max_energy, int experience_to_rank_up, int initial_rank = 1);
   Robot(Robot&&) noexcept = default;
   Robot& operator=(Robot&&) noexcept = default;
   
@@ -46,17 +42,27 @@ class Robot {
   int GetSpeed() const;
   void SetSpeed(int speed);
 
+  std::vector<std::pair<AbilityType, int>> GetAbilityStates() const;
+  std::vector<std::pair<StatusType, int>> GetStatusStates() const;
+
   void AddAbility(AbilityType type);
   bool UpgradeAbility(AbilityType type);
   bool UseAbility(AbilityType type, GameField& field, int goal_x, int goal_y);
   bool HasAbility(AbilityType type) const;
   void AddStatus(StatusType type, int amount);
   bool HasStatus(StatusType type) const;
+  void ClearStatuses();
   int GetStatusValue(StatusType type) const;
   bool TryBlockMovement();
   bool TryBlockAbility(AbilityType type);
   void UpdateStatuses();
   void Die();
+
+  void RestoreAttributes(int max_health, int health, int attack, int max_energy, 
+                        int energy, int experience, int experience_to_rank_up, int rank, int speed);
+  void ClearAbilities();
+  void RestoreAbility(AbilityType type, int upgrade_count);
+  void RestoreStatus(StatusType type, int amount);
 
   private:
   std::vector<std::unique_ptr<Ability>> abilities_;

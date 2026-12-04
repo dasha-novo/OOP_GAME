@@ -4,29 +4,55 @@
 #include <vector>
 #include <random>
 #include <string>
+#include <cstddef>
+#include <memory>
 
-#include "game_window.h"
+#include "level_provider.h"
+#include "level_cycle.h"
+#include "level_data.h"
+#include "level_initializer.h"
 #include "game_field.h"
-#include "renderer.h"
 #include "enemy_robot.h"
 #include "player_robot.h"
 #include "healer_robot.h"
 #include "game_state.h"
 #include "ability_type.h"
+#include "game_view.h"
+#include "command.h"
+#include "visual_event.h"
+#include "game_mode.h"
+#include "save_data.h"
+
+class GameWindow;
+class ILogger;
 
 class Game {
   public:
-    Game();
-    void Run();
+    explicit Game(std::unique_ptr<LevelProvider> level_provider, GameMode game_mode, ILogger& logger);
+    GameView GetView() const;
+    void ProcessCommand(const Command& command);
+    void Update(bool movement_animation_active);
+    bool IsQuitRequested() const;
+    std::vector<VisualEvent> TakeVisualEvents();
+    SaveData CreateSaveData() const;
+    bool CanSave() const;
+    bool RestoreSaveData(const SaveData& data);
+    bool CanLoad() const;
 
     static constexpr int kEnergyPerCell = 5;
     static constexpr int kCellSize = 40;
     static constexpr int kExperienceForEnemy = 50;
+    static constexpr int kInitialFieldWidth = 20;
+    static constexpr int kInitialFieldHeight = 20;
+    static constexpr int kFirstDisplayModeOption = 1;
+    static constexpr int kLastDisplayModeOption = 4;
+    static constexpr std::size_t kFirstLevelNumber = 1;
 
   private:
-    GameWindow window_;
     GameField field_;
-    Renderer renderer_;
+    std::unique_ptr<LevelProvider> level_provider_;
+    ILogger& logger_;
+    LevelInitializer level_initializer_;
     PlayerRobot player_robot_;
     std::vector<EnemyRobot> enemy_robots_;
     std::vector<HealerRobot> healer_robots_;
@@ -38,11 +64,13 @@ class Game {
     int defeated_enemies_count_;
     bool player_move_pending_;
     GameState game_state_;
+    bool quit_requested_;
+    std::vector<VisualEvent> visual_events_;
+    GameMode game_mode_;
+    std::size_t current_level_number_;
     
-    bool InitializeRobots();
-    void HandleEvents();
-    void Update();
-    void Render();
+    bool InitializeRobots(const LevelData& level);
+    bool InitializeNextLevel();
     void ProcessTurn();
     void MoveComputerRobots();
     void MakeComputerRobotTurn(Robot& robot);
@@ -53,10 +81,16 @@ class Game {
     void StartTargetAbility(AbilityType type);
     void HandleTargetClick(int mouse_x, int mouse_y);
     void ShowMissingAbilityError();
-    bool ChooseInitialAbility(sf::Keyboard::Key key);
+    bool ChooseInitialAbility(AbilityType ability);
     void UpdatePlayerExperience();
-    bool ChooseRankAbility(sf::Keyboard::Key key);
-    void ChooseDisplayMode(sf::Keyboard::Key key);
+    bool ChooseRankAbility(AbilityType ability);
+    void ChooseDisplayMode(int option);
+    void HandleCommand(const Command& command);
+    void PreparePlayerForNextLevel();
+    bool StartNextLevel();
+    SavedRobot CreateSavedRobot(const Robot& robot, RobotType type) const;
+    bool BuildLevelDataFromSave(const SaveData& data, LevelData& level) const;
+    void RestoreRobotState(const SavedRobot& saved_robot, Robot& robot) const;
 };
 
 #endif

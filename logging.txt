@@ -1,0 +1,4 @@
+ProgramInfo on
+GameInfo on
+ProgramError on
+GameError on

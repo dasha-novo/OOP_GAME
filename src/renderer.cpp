@@ -51,9 +51,22 @@ Renderer::Renderer(int cell_size) : cell_size_(cell_size), font_loaded_(false),
             if (!backlight_loaded_) {
                 std::cerr << "Backlight texture loading error.\n";
             }
+
+            menu_background_loaded_ = menu_background_texture_.loadFromFile("assets/menu_background.png");
+
+            if (!menu_background_loaded_) {
+                std::cerr << "Menu background loading error.\n";
+            } else {
+                menu_background_texture_.setSmooth(true);
+            }
         }
 
-void Renderer::Render(const GameField& field, GameWindow& window, GameState game_state, const Robot& player_for_panel, const std::string& ability_message) {
+void Renderer::Render(const GameView& view, GameWindow& window) {
+    const GameField& field = view.field;
+    const Robot& player_for_panel = view.player;
+    const GameState game_state = view.game_state;
+    const std::string& ability_message = view.ability_message;
+    
     int width_field = field.GetWidth();
     int height_field = field.GetHeight();
 
@@ -141,8 +154,8 @@ void Renderer::Render(const GameField& field, GameWindow& window, GameState game
 
             switch (current_robot->GetType()) {
               case RobotType::kPlayer:
-              sprite.setTexture(player_texture_);
-              break;
+                  sprite.setTexture(player_texture_);
+                  break;
 
               case RobotType::kHealer:
                   sprite.setTexture(healer_texture_);
@@ -168,8 +181,7 @@ void Renderer::Render(const GameField& field, GameWindow& window, GameState game
           sf::Sprite moving_player;
           moving_player.setTexture(player_texture_);
 
-          sf::FloatRect image_bounds =
-          moving_player.getLocalBounds();
+          sf::FloatRect image_bounds = moving_player.getLocalBounds();
 
           if (image_bounds.width > 0 && image_bounds.height > 0) {
               float scale_x =  static_cast<float>(cell_size_) / image_bounds.width;
@@ -525,10 +537,7 @@ bool Renderer::IsPlayerMovementActive() const {
     if (!show_player_move_) {
         return false;
     }
-
-    const float total_time =
-        kPlayerCellMoveTime * player_move_cells_;
-
+    const float total_time = kPlayerCellMoveTime * player_move_cells_;
     return player_move_time_.getElapsedTime().asSeconds() < total_time;
 }
 
@@ -619,4 +628,53 @@ bool Renderer::IsCellHighlighted(const GameField& field, int x, int y) const {
 
 void Renderer::SetDisplayMode(DisplayMode mode) {
     display_mode_ = mode;
+}
+
+void Renderer::RenderMenu(GameWindow& window, ApplicationState state) const {
+    if (menu_background_loaded_) {
+        sf::Sprite background;
+        background.setTexture(menu_background_texture_);
+
+        const sf::FloatRect bounds = background.getLocalBounds();
+        const sf::Vector2u window_size = window.GetSize();
+
+        if (bounds.width > 0.0f && bounds.height > 0.0f) {
+            const float scale_x = static_cast<float>(window_size.x) / bounds.width;
+            const float scale_y = static_cast<float>(window_size.y) / bounds.height;
+            background.setScale(scale_x, scale_y);
+        }
+
+        background.setPosition(0.0f, 0.0f);
+        window.Draw(background);
+    }
+
+    if (!font_loaded_) return;
+
+    sf::Text title;
+    title.setFont(font_);
+    title.setCharacterSize(40);
+    title.setFillColor(sf::Color::White);
+    title.setString("My sweet game");
+    title.setPosition(40.0f, 40.0f);
+    title.setOutlineThickness(1.0f);
+    title.setOutlineColor(sf::Color::Black);
+
+    window.Draw(title);
+
+    sf::Text menu;
+    menu.setFont(font_);
+    menu.setCharacterSize(32);
+    menu.setOutlineThickness(1.0f);
+    menu.setOutlineColor(sf::Color::Black);
+    menu.setFillColor(sf::Color::White);
+
+    if (state == ApplicationState::kMainMenu) {
+        menu.setString("[1] New game\n" "[2] Load game\n" "[3] Exit");
+    } else {
+        menu.setString("[1] Fixed levels\n" "[2] Random levels\n" 
+                       "[3] Infinite mode\n" "[Escape] Back");
+    }
+
+    menu.setPosition(40.0f, 130.0f);
+    window.Draw(menu);
 }

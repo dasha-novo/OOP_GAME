@@ -5,7 +5,8 @@
 
 AreaAttackAbility::AreaAttackAbility(int radius_area, int energy_cost)
     : energy_cost_(energy_cost),
-      radius_area_(radius_area) {}
+      radius_area_(radius_area),
+      upgrade_count_(0) {}
 
 bool AreaAttackAbility::UseAbility(Robot& robot, GameField& field, int, int) {
     int position_x{-1};
@@ -41,8 +42,13 @@ int AreaAttackAbility::GetEnergyCost() const {
 
 void AreaAttackAbility::Upgrade() {
     radius_area_ += kRadiusAreaAttack;
+    ++upgrade_count_;
 }
 
 AbilityType AreaAttackAbility::GetType() const {
     return AbilityType::kAreaAttack;
+}
+
+int AreaAttackAbility::GetUpgradeCount() const {
+    return upgrade_count_;
 }

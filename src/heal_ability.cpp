@@ -4,7 +4,8 @@
 
 HealAbility::HealAbility(int heal_amount, int energy_cost)
     : heal_amount_(heal_amount),
-      energy_cost_(energy_cost) {}
+      energy_cost_(energy_cost),
+      upgrade_count_(0) {}
 
 bool HealAbility::UseAbility(Robot& robot, GameField&, int, int) {
     if (!robot.SpendEnergy(energy_cost_)) {
@@ -28,8 +29,13 @@ int HealAbility::GetEnergyCost() const {
 
 void HealAbility::Upgrade() {
     heal_amount_ += kAbilityUpgradeStep;
+    ++upgrade_count_;
 }
 
 AbilityType HealAbility::GetType() const {
     return AbilityType::kHeal;
+}
+
+int HealAbility::GetUpgradeCount() const {
+    return upgrade_count_;
 }

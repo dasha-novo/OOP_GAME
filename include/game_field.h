@@ -5,6 +5,7 @@
 #include <random>
 
 #include "cell.h"
+struct LevelData;
 
 enum class MoveResult {
     kMoved,
@@ -30,6 +31,10 @@ class GameField {
     Robot* GetRobotForChange(int x, int y);
     bool RemoveDeadRobot(int x, int y);
     bool HasCellStatuses(int x, int y) const;
+    bool SetCell(int x, int y, bool passable, int slowdown);
+    bool AddStatusToCell(int x, int y, StatusType type, int amount);
+    bool ApplyLevel(const LevelData& level);
+    bool ExportLevel(LevelData& level) const;
 
     static constexpr int kMinFieldSize = 3;
     static constexpr int kMaxFieldSize = 100;
@@ -41,7 +46,6 @@ class GameField {
     std::mt19937 rng_;
 
     static int ControlSize(int size);
-    void GenerateCells();
     MoveResult MoveRobotOneCell(Robot& robot, int delta_x, int delta_y);
     bool FindRobotPosition(const Robot& robot, int& x, int& y) const;
     void ApplyCellStatus(Robot& robot, Cell& cell);

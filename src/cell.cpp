@@ -50,3 +50,7 @@ bool Cell::TakeRandomStatus(std::mt19937& rng, CellStatus& result) {
 
     return true;
 }
+
+std::vector<CellStatus> Cell::GetStatuses() const {
+    return statuses_;
+}

@@ -7,7 +7,8 @@
 
 LongrangeAttackAbility::LongrangeAttackAbility(int damage, int energy_cost)
     : damage_(damage),
-      energy_cost_(energy_cost) {}
+      energy_cost_(energy_cost),
+      upgrade_count_(0) {}
 
 bool LongrangeAttackAbility::UseAbility(Robot& robot, GameField& field, int goal_x, int goal_y) {
     int position_x{-1};
@@ -38,8 +39,13 @@ int LongrangeAttackAbility::GetEnergyCost() const {
 
 void LongrangeAttackAbility::Upgrade() {
     damage_ += kAbilityUpgradeStep;
+    ++upgrade_count_;
 }
 
 AbilityType LongrangeAttackAbility::GetType() const {
     return AbilityType::kLongrangeAttack;
+}
+
+int LongrangeAttackAbility::GetUpgradeCount() const {
+    return upgrade_count_;
 }

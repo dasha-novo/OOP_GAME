@@ -4,14 +4,10 @@
 #include <random>
 #include <vector>
 
-#include "status_type.h"
+#include "cell_status.h"
 
 class Robot;
 
-struct CellStatus {
-    StatusType type;
-    int amount;
-};
 
 class Cell {
   public:
@@ -25,6 +21,7 @@ class Cell {
     void AddStatus(StatusType type, int amount);
     bool TakeRandomStatus(std::mt19937& rng, CellStatus& result);
     bool HasStatuses() const;
+    std::vector<CellStatus> GetStatuses() const;
 
   private:
     bool is_passable_;

@@ -14,6 +14,7 @@ class Ability {
   virtual int GetEnergyCost() const = 0;
   virtual void Upgrade() = 0;
   virtual AbilityType GetType() const = 0;
+  virtual int GetUpgradeCount() const = 0;
 };
 
 #endif

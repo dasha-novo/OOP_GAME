@@ -14,6 +14,7 @@ class GameWindow {
       void Clear();
       void Display();
       void Draw(const sf::Drawable& object);
+      sf::Vector2u GetSize() const;
 
     private:
       sf::RenderWindow window_;

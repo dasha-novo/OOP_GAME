@@ -6,6 +6,8 @@
 
 #include "game_state.h"
 #include "status_type.h"
+#include "game_view.h"
+#include "application_state.h"
 
 class GameField;
 class GameWindow;
@@ -15,14 +17,14 @@ class Robot;
 class Renderer { 
   public:
     Renderer(int cell_size);
-    void Render(const GameField& field, GameWindow& window, GameState game_state, 
-                const Robot& player_for_panel, const std::string& ability_message);
+    void Render(const GameView& view, GameWindow& window);
     void ShowLongrangeEffect(int goal_x, int goal_y);
     void ShowAreaEffect(int center_x, int center_y, int radius);
     void ShowPlayerMovement(int start_x, int start_y, int delta_x, int delta_y, int moved_cells);
     bool IsPlayerMoveActive() const;
     bool IsPlayerMovementActive() const;
     void SetDisplayMode(DisplayMode mode);
+    void RenderMenu(GameWindow& window, ApplicationState state) const;
           
   private:
     int cell_size_;
@@ -38,6 +40,8 @@ class Renderer {
     sf::Texture burn_status_texture_;
     sf::Texture shield_status_texture_;
     bool status_textures_loaded_;
+    sf::Texture menu_background_texture_;
+    bool menu_background_loaded_ = false;
 
     sf::Texture longrange_effect_texture_;
     sf::Texture area_effect_texture_;

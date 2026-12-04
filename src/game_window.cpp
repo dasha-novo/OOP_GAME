@@ -27,3 +27,7 @@ void GameWindow::Draw(const sf::Drawable& object) {
   window_.draw(object);
 }
 
+sf::Vector2u GameWindow::GetSize() const {
+    return window_.getSize();
+}
+

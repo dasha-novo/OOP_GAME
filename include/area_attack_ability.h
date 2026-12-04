@@ -11,10 +11,12 @@ class AreaAttackAbility : public Ability {
   int GetEnergyCost() const override;
   void Upgrade() override;
   AbilityType GetType() const override;
+  int GetUpgradeCount() const override;
 
   private:
   int energy_cost_;
   int radius_area_;
+  int upgrade_count_;
 
   static constexpr int kRadiusAreaAttack = 1;
 };
